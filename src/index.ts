@@ -30,9 +30,9 @@ export default {
         const inv=String(r.inventory||'').trim();
         const found = inv ? await env.DB.prepare(`SELECT id FROM inventory WHERE inventory_no=? LIMIT 1`).bind(inv).first<{id:number}>() : null;
         if (found) {
-          await env.DB.prepare(`UPDATE inventory SET seq=?,item=?,unit=?,keyed=?,received_day=?,received_month=?,received_year=?,category=?,fund=?,fund_year=?,amount=?,note=?,officer=?,source=?,status='active',updated_at=CURRENT_TIMESTAMP WHERE id=?`).bind(r.seq||0,r.item||'',r.unit||'',r.keyed||'',r.day||0,r.month||0,r.year||0,r.category||'',r.fund||'',r.fundYear||'',Number(r.amount||0),r.note||'',r.officer||'',b.source||'',found.id).run(); updated++;
+          await env.DB.prepare(`UPDATE inventory SET seq=?,item=?,unit=?,keyed=?,received_day=?,received_month=?,received_year=?,category=?,fund=?,fund_year=CASE WHEN ? <> '' THEN ? ELSE fund_year END,amount=?,note=?,officer=?,source=?,status='active',updated_at=CURRENT_TIMESTAMP WHERE id=?`).bind(r.seq||0,r.item||'',r.unit||'',r.keyed||'',r.day||0,r.month||0,r.year||0,r.category||'',r.fund||'',String(r.fundYear||'').trim(),String(r.fundYear||'').trim(),Number(r.amount||0),r.note||'',r.officer||'',b.source||'',found.id).run(); updated++;
         } else {
-          await env.DB.prepare(`INSERT INTO inventory(seq,item,unit,inventory_no,keyed,received_day,received_month,received_year,category,fund,fund_year,amount,note,officer,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(r.seq||0,r.item||'',r.unit||'',inv,r.keyed||'',r.day||0,r.month||0,r.year||0,r.category||'',r.fund||'',r.fundYear||'',Number(r.amount||0),r.note||'',r.officer||'',b.source||'').run(); added++;
+          await env.DB.prepare(`INSERT INTO inventory(seq,item,unit,inventory_no,keyed,received_day,received_month,received_year,category,fund,fund_year,amount,note,officer,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(r.seq||0,r.item||'',r.unit||'',inv,r.keyed||'',r.day||0,r.month||0,r.year||0,r.category||'',r.fund||'',String(r.fundYear||'').trim() || (String(r.fund||'').trim() ? '70' : ''),Number(r.amount||0),r.note||'',r.officer||'',b.source||'').run(); added++;
         }
       }
       return J({ok:true,added,updated});

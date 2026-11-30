@@ -291,7 +291,7 @@ function App() {
       const sourceName=selectedFiles.map(f=>f.name).join(' + ');
       const r=await api.post('/api/current/import',{rows:parsed,source:sourceName});
       setRows((r.data.items as Row[]).map(normalizeRow)); setTotal(r.data.currentTotal??r.data.total); setPage(1); setPages(1); setPreviewMode(false);setPrintRange('');
-      setMsg('อัปเดตงานปัจจุบันสำเร็จจาก ' + used + ' · อ่านได้ ' + parsed.length + ' รายการ · ' + (sequenceOk?'ลำดับ 1–'+parsed.length+' ครบ':'กรุณาตรวจลำดับรายการ') + ' · เพิ่มใหม่ ' + r.data.added + ' · ซ่อมข้อมูลเดิม ' + r.data.updated + ' · วันที่ ' + day + '/' + month + '/25' + year + ' · รวมวันนั้น ' + r.data.total + ' รายการ · กรุณาเลือกปีแหล่งเงิน 68 / 69 / 70 ให้ครบก่อนพิมพ์' + (excelError&&used==='PDF'?' · Excel อ่านไม่ผ่าน จึงใช้ PDF แทน':'') + (pdfError&&used==='Excel'?' · PDF อ่านไม่ผ่าน จึงใช้ Excel':''));
+      setMsg('อัปเดตงานปัจจุบันสำเร็จจาก ' + used + ' · อ่านได้ ' + parsed.length + ' รายการ · ' + (sequenceOk?'ลำดับ 1–'+parsed.length+' ครบ':'กรุณาตรวจลำดับรายการ') + ' · เพิ่มใหม่ ' + r.data.added + ' · ซ่อมข้อมูลเดิม ' + r.data.updated + ' · วันที่ ' + day + '/' + month + '/25' + year + ' · รวมวันนั้น ' + r.data.total + ' รายการ · รายการใหม่ตั้งปีแหล่งเงิน 70 เมื่อมีประเภทเงิน กรุณาตรวจสอบปีแหล่งเงินก่อนพิมพ์' + (excelError&&used==='PDF'?' · Excel อ่านไม่ผ่าน จึงใช้ PDF แทน':'') + (pdfError&&used==='Excel'?' · PDF อ่านไม่ผ่าน จึงใช้ Excel':''));
     } catch (cause) {
       console.error('Inventory import failed',cause);
       setMsg('อ่านทั้ง Excel/PDF ไม่สำเร็จ — ยังไม่ได้เพิ่มข้อมูล');
@@ -353,11 +353,11 @@ function App() {
             <button onClick={search} className="bg-blue-700 text-white rounded-lg px-4 py-2">ค้นหา</button>
           </div>
           <div ref={topScrollRef} onScroll={()=>syncHorizontal('top')} className="screen-only hidden lg:block overflow-x-scroll overflow-y-hidden border-y border-slate-200 bg-slate-50 h-[18px]">
-            <div className="w-[1600px] h-px" />
+            <div className="w-[1605px] h-px" />
           </div>
           <div ref={tableScrollRef} onScroll={()=>syncHorizontal('table')} className="screen-table screen-only hidden lg:block max-h-[calc(100vh-278px)] min-h-[320px] overflow-x-scroll overflow-y-auto overscroll-contain">
-            <table className="min-w-[1600px] w-full table-fixed text-[12.5px] whitespace-nowrap">
-              <thead className="bg-slate-100 sticky top-0">
+            <table className="w-[1605px] min-w-[1605px] table-fixed text-[12.5px] whitespace-nowrap">
+              <thead className="bg-slate-100 sticky top-0 z-30">
                 <tr>
                   {[
                     'ลำดับ',
@@ -378,10 +378,10 @@ function App() {
                   ].map(x => (
                     <th key={x || 'actions'} className={[
                       'px-2 py-2.5 text-left',
-                      x === 'ลำดับ' ? 'w-[50px]' : '',
-                      x === 'รายการที่ขอซื้อ' ? 'w-[260px]' : '',
-                      x === 'หน่วยงาน' ? 'w-[155px]' : '',
-                      x === 'เลข Inventory' ? 'w-[100px]' : '',
+                      x === 'ลำดับ' ? 'w-[48px] sticky left-0 z-40 bg-slate-100 border-r border-slate-200' : '',
+                      x === 'รายการที่ขอซื้อ' ? 'w-[235px] sticky left-[48px] z-40 bg-slate-100 border-r border-slate-200' : '',
+                      x === 'หน่วยงาน' ? 'w-[125px] sticky left-[283px] z-40 bg-slate-100 border-r border-slate-200' : '',
+                      x === 'เลข Inventory' ? 'w-[110px] sticky left-[408px] z-40 bg-slate-100 border-r border-slate-200 shadow-[4px_0_6px_-6px_rgba(15,23,42,0.35)]' : '',
                       x === 'วันที่หน่วยงานคีย์' ? 'w-[120px]' : '',
                       x === 'รับวันที่' ? 'w-[55px]' : '',
                       x === 'เดือน' || x === 'ปี' ? 'w-[45px]' : '',
@@ -391,7 +391,7 @@ function App() {
                       x === 'วงเงิน' ? 'w-[110px]' : '',
                       x === 'หมายเหตุ' ? 'w-[120px]' : '',
                       x === 'เจ้าหน้าที่จัดซื้อ' ? 'screen-only w-[130px]' : '',
-                      x === '' ? 'screen-only w-[45px]' : '',
+                      x === '' ? 'screen-only w-[100px]' : '',
                     ].filter(Boolean).join(' ')}>{x}</th>
                   ))}
                 </tr>
@@ -403,13 +403,13 @@ function App() {
                     className={
                       r.note.includes('ยกเลิก')
                         ? 'bg-red-50 border-t'
-                        : 'border-t hover:bg-blue-50'
+                        : 'bg-white border-t hover:bg-blue-50'
                     }
                   >
-                    <td className="w-[50px] px-2 py-2.5 text-center">{r.seq}</td>
-                    <td className="w-[260px] px-2 py-2.5 leading-snug whitespace-normal break-words">{r.item}</td>
-                    <td className="w-[155px] px-2 py-2.5 leading-snug whitespace-normal">{r.unit}</td>
-                    <td className="w-[100px] px-2 py-2.5 font-semibold text-blue-700">{r.inventory}</td>
+                    <td className="w-[48px] sticky left-0 z-20 bg-inherit border-r border-slate-200 px-2 py-2.5 text-center">{r.seq}</td>
+                    <td className="w-[235px] sticky left-[48px] z-20 bg-inherit border-r border-slate-200 px-2 py-2.5 leading-snug whitespace-normal break-words">{r.item}</td>
+                    <td className="w-[125px] sticky left-[283px] z-20 bg-inherit border-r border-slate-200 px-2 py-2.5 leading-snug whitespace-normal">{r.unit}</td>
+                    <td className="w-[110px] sticky left-[408px] z-20 bg-inherit border-r border-slate-200 px-2 py-2.5 font-semibold text-blue-700 shadow-[4px_0_6px_-6px_rgba(15,23,42,0.35)]">{r.inventory}</td>
                     <td className="w-[120px] px-2 py-2.5 whitespace-normal">{r.keyed}</td>
                     <td className="w-[55px] px-2 py-2.5 text-center"><span className="screen-only">{r.day}</span><span className="print-only">{printDatePart(r,'day')}</span></td>
                     <td className="w-[45px] px-2 py-2.5 text-center"><span className="screen-only">{r.month}</span><span className="print-only">{printDatePart(r,'month')}</span></td>
@@ -552,6 +552,7 @@ function App() {
                     onChange={e =>
                       setEdit({
                         ...edit,
+                        ...(k === 'fund' && section === 'current' && !edit.id.startsWith('master:') && !String(edit.fundYear || '').trim() && e.target.value.trim() ? { fundYear: '70' } : {}),
                         [k]: ['seq', 'day', 'month', 'year', 'amount'].includes(
                           k
                         )
