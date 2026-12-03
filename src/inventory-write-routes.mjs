@@ -1,0 +1,86 @@
+import { confirmInventoryWrite, getInventoryDraft, InventoryWriteError, prepareInventoryWrite } from './inventory-write.mjs';
+
+const headers = { 'Cache-Control':'no-store' };
+const json = (data, status = 200) => Response.json(data, { status, headers });
+const escape = text => String(text).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+const dateFields = { day:{ type:'integer' }, month:{ type:'integer' }, year:{ type:'integer', description:'ปีรับ พ.ศ. สองหลัก เช่น 69' } };
+const properties = {
+  inventory:{ type:'string' }, item:{ type:'string' }, unit:{ type:'string' }, keyed:{ type:'string' },
+  ...dateFields, category:{ type:'string' }, fund:{ type:'string' }, fundYear:{ type:'string', description:'เช่น 2570 หรือ 70' },
+  amount:{ type:'number' }, note:{ type:'string' }, officer:{ type:'string' },
+};
+const valuesSchema = { type:'object', properties, additionalProperties:false };
+export const inventoryWriteTools = [
+  {
+    name:'prepare_add_inventory',
+    description:'เตรียมเพิ่มรายการ Inventory ส่ง confirmationUrl ให้ผู้ใช้ตรวจและยืนยันบนเว็บ Inventory',
+    inputSchema:{ type:'object', properties:{ values:{ ...valuesSchema, required:['inventory','item','unit','day','month','year'] } }, required:['values'], additionalProperties:false },
+  },
+  {
+    name:'prepare_edit_inventory',
+    description:'เตรียมแก้รายการตาม ID และช่องที่ผู้ใช้ระบุ รวมถึงปีแหล่งเงิน ส่ง confirmationUrl ให้ผู้ใช้ตรวจและยืนยันบนเว็บ Inventory',
+    inputSchema:{ type:'object', properties:{ id:{ type:'integer', minimum:1 }, values:valuesSchema }, required:['id','values'], additionalProperties:false },
+  },
+];
+
+export async function callInventoryWriteTool(name, args, { db, actor, origin }) {
+  if (!inventoryWriteTools.some(tool => tool.name === name)) return null;
+  try {
+    const result = await prepareInventoryWrite(db, { actor, origin, values:args?.values, id:args?.id, operation:name === 'prepare_add_inventory' ? 'add' : 'edit' });
+    return { content:[{ type:'text', text:JSON.stringify(result) }], structuredContent:result };
+  } catch (error) {
+    if (!(error instanceof InventoryWriteError)) throw error;
+    return { isError:true, content:[{ type:'text', text:error.message }] };
+  }
+}
+
+const html = (content, status = 200) => new Response(
+  '<!doctype html><html lang="th"><meta charset="utf-8"><title>ยืนยันการบันทึก Inventory</title>' +
+  '<main><h1>ยืนยันการบันทึก Inventory</h1>' + content + '</main></html>',
+  { status, headers:{ ...headers, 'Content-Type':'text/html; charset=utf-8', 'Referrer-Policy':'same-origin',
+    'Content-Security-Policy':"default-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } },
+);
+const fieldNames = {
+  inventory:'เลข Inventory', item:'รายการ', unit:'หน่วยงาน', keyed:'วันที่หน่วยงานคีย์',
+  day:'วันรับ', month:'เดือนรับ', year:'ปีรับ', category:'หมวด', fund:'แหล่งเงิน',
+  fundYear:'ปีแหล่งเงิน', amount:'วงเงิน', note:'หมายเหตุ', officer:'เจ้าหน้าที่',
+};
+
+export async function inventoryWriteRoute(request, env, getUser) {
+  const url = new URL(request.url);
+  const match = /^\/inventory-confirm\/([0-9a-f-]{36})$/.exec(url.pathname);
+  const draftRoute = url.pathname === '/api/v1/inventory/write-drafts';
+  if (!match && !draftRoute) return null;
+  if (env.INVENTORY_WRITE_ENABLED !== 'true') return json({ error:'not_found' }, 404);
+  const user = await getUser(request, env);
+  if (!user && match && request.method === 'GET') {
+    return html('<p>เข้าสู่ระบบด้วยบัญชีเจ้าของ แล้วกลับมาเปิดหน้านี้อีกครั้ง</p><a href="/login/" target="_blank" rel="noopener noreferrer">เข้าสู่ระบบ</a>', 401);
+  }
+  if (!user || user.email !== env.INVENTORY_OWNER_EMAIL?.toLowerCase()) return json({ error:'owner_required' }, 403);
+  if (request.method !== 'GET' && request.headers.get('Origin') !== url.origin) return json({ error:'invalid_origin' }, 403);
+  try {
+    if (draftRoute && request.method === 'POST') {
+      const { operation, id, values } = await request.json();
+      return json(await prepareInventoryWrite(env.DB, { operation, id, values, actor:user.email, origin:url.origin }), 201);
+    }
+    if (match && request.method === 'GET') {
+      const draft = await getInventoryDraft(env.DB, match[1], user.email);
+      const rows = Object.entries(draft.after).filter(([key, value]) => !draft.before || draft.before[key] !== value)
+        .map(([key, value]) => `<tr><th scope="row">${escape(fieldNames[key])}</th><td>${escape(draft.before?.[key] ?? '')}</td><td>${escape(value ?? '')}</td></tr>`).join('');
+      return html(`<p>เลข Inventory ${escape(draft.after.inventory)}</p><table><thead><tr><th>ช่องข้อมูล</th><th>เดิม</th><th>ใหม่</th></tr></thead><tbody>${rows}</tbody></table>
+        <form method="post"><button name="decision" value="confirm">ยืนยันบันทึกจริง</button></form>`);
+    }
+    if (match && request.method === 'POST') {
+      if ((await request.formData()).get('decision') !== 'confirm') return json({ error:'confirmation_required' }, 400);
+      const result = await confirmInventoryWrite(env.DB, match[1], user.email);
+      return html(`<p>บันทึกแล้ว รหัสรายการ ${escape(result.id)}</p><a href="/">กลับทะเบียน</a>`);
+    }
+    return json({ error:'method_not_allowed' }, 405);
+  } catch (error) {
+    if (error instanceof InventoryWriteError) return json({ error:error.message }, error.status);
+    if (error instanceof SyntaxError || error instanceof TypeError && request.method === 'POST' && match) {
+      return json({ error:'invalid_request' }, 400);
+    }
+    throw error;
+  }
+}
