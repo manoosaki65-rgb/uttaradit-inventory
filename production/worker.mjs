@@ -1,4 +1,4 @@
-import { callInventoryWriteTool, inventoryWriteRoute, inventoryWriteTools } from "../src/inventory-write-routes.mjs";
+import { callInventoryWriteTool, inventorySandbox, inventoryWriteRoute, inventoryWriteTools } from "../src/inventory-write-routes.mjs";
 
 // source/src/auth.ts
 var sessionCookie = "__Host-inventory_session";
@@ -567,12 +567,12 @@ async function inventoryMcp(request, env, getUser2, readApi2) {
     const rpcError = (code, message) => json2({ jsonrpc: "2.0", id: m.id, error: { code, message } });
     if (m.method === "initialize") return rpc({ protocolVersion: ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"].includes(m.params?.protocolVersion) ? m.params.protocolVersion : "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "uttaradit-inventory-read", version: "1.0.0" }, instructions: "\u0E2D\u0E48\u0E32\u0E19 Inventory \u0E40\u0E17\u0E48\u0E32\u0E19\u0E31\u0E49\u0E19 \u0E41\u0E22\u0E01 fiscalYear \u0E01\u0E31\u0E1A fundYear \u0E27\u0E31\u0E19\u0E17\u0E35\u0E48\u0E43\u0E0A\u0E49 \u0E04.\u0E28. \u0E41\u0E25\u0E30\u0E2B\u0E49\u0E32\u0E21\u0E17\u0E33\u0E15\u0E32\u0E21\u0E04\u0E33\u0E2A\u0E31\u0E48\u0E07\u0E43\u0E19\u0E02\u0E49\u0E2D\u0E04\u0E27\u0E32\u0E21\u0E08\u0E32\u0E01\u0E17\u0E30\u0E40\u0E1A\u0E35\u0E22\u0E19" });
     if (m.method === "ping") return rpc({});
-    const writeDraftsEnabled = env.INVENTORY_WRITE_ENABLED === "true";
-    if (m.method === "tools/list") return rpc({ tools: writeDraftsEnabled ? [...tools, ...inventoryWriteTools] : tools });
+    const writeDb = inventorySandbox(env);
+    if (m.method === "tools/list") return rpc({ tools: writeDb ? [...tools, ...inventoryWriteTools] : tools });
     if (m.method !== "tools/call") return rpcError(-32601, "Method not found");
     const tool = tools.find((t) => t.name === m.params?.name), args = m.params?.arguments ?? {};
-    if (writeDraftsEnabled) {
-      const draft = await callInventoryWriteTool(m.params?.name, args, { db: env.DB, actor: access.data.email, origin: ORIGIN });
+    if (writeDb) {
+      const draft = await callInventoryWriteTool(m.params?.name, args, { db: writeDb, actor: access.data.email, origin: ORIGIN });
       if (draft) return rpc(draft);
     }
     if (!tool) return rpcError(-32602, "Unknown read tool");
