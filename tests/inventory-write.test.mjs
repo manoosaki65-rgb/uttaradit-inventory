@@ -28,8 +28,9 @@ function fixture() {
     CREATE UNIQUE INDEX ux_inventory_test_no ON inventory_test_register(inventory_no);
     CREATE TABLE inventory_mcp_oauth (id TEXT PRIMARY KEY, kind TEXT, payload TEXT, expires INTEGER, revoked INTEGER DEFAULT 0);
     INSERT INTO inventory_test_register (seq, inventory_no, item, unit, received_day, received_month, received_year, fund_year)
-      VALUES (1, '70-00123', 'ทะเบียนเดิมจำลอง', 'หน่วยงานจำลอง', 3, 12, 69, '69');
+      VALUES (1, '70-ZTESTBASE', 'ทะเบียนเดิมจำลอง', 'หน่วยงานจำลอง', 3, 12, 69, '69');
   `);
+  sqlite.exec('CREATE TABLE inventory_write_sandbox_marker (id INTEGER PRIMARY KEY); INSERT INTO inventory_write_sandbox_marker VALUES (1)');
   sqlite.exec(readFileSync(new URL('../migrations/0001_inventory_write.sql', import.meta.url), 'utf8'));
   sqlite.prepare('INSERT INTO inventory_mcp_oauth (id, kind, payload, expires) VALUES (?, ?, ?, ?)').run(
     sha(token), 'access', JSON.stringify({ resource:origin + '/mcp', scope:'inventory:read', email:owner, accountHash:sha(password) }),
@@ -61,7 +62,7 @@ function fixture() {
     },
   };
   const env = {
-    DB, INVENTORY_WRITE_ENABLED:'true', INVENTORY_OWNER_EMAIL:owner,
+    DB, INVENTORY_WRITE_SANDBOX:DB, INVENTORY_OWNER_EMAIL:owner,
     INVENTORY_ACCOUNT_HASHES:JSON.stringify({ [owner]:sha(password) }), INVENTORY_SESSION_SIGNING_KEY:'simulation-only-key',
     INVENTORY_READ_TOKEN_SHA256:sha(readToken), INVENTORY_MCP_API_TOKEN:readToken,
   };
@@ -90,10 +91,10 @@ const pathOf = result => new URL(result.structuredContent.confirmationUrl).pathn
 
 test('legacy read tools and OAuth metadata work with writing disabled', async () => {
   const f = fixture();
-  delete f.env.INVENTORY_WRITE_ENABLED;
+  delete f.env.INVENTORY_WRITE_SANDBOX;
   assert.equal((await f.mcp('tools/list')).result.tools.length, 3);
-  const result = await prepare(f, 'search_inventory', { inventory:'70-00123' });
-  assert.equal(result.structuredContent.items[0].inventory, '70-00123');
+  const result = await prepare(f, 'search_inventory', { inventory:'70-ZTESTBASE' });
+  assert.equal(result.structuredContent.items[0].inventory, '70-ZTESTBASE');
   const metadata = await f.call('/.well-known/oauth-authorization-server').then(response => response.json());
   assert.ok(metadata.code_challenge_methods_supported.includes('S256'));
   assert.equal((await f.call('/api/v1/inventory/write-drafts')).status, 404);
@@ -118,7 +119,7 @@ test('MCP add previews only; owner must confirm once and can read the saved resu
   assert.equal(f.history().length, 1);
   assert.equal(f.history()[0].actor, owner);
   const saved = await prepare(f, 'search_inventory', { inventory:example.inventory });
-  assert.equal(saved.structuredContent.items[0].fundYear, '70');
+  assert.equal(saved.structuredContent.items.find(row => row.inventory === example.inventory).fundYear, '70');
 });
 
 test('session API drafts an edit for FY2570 and audits before and after', async () => {
@@ -141,7 +142,7 @@ test('session API drafts an edit for FY2570 and audits before and after', async 
 test('duplicates fail at preview and when two drafts target one number', async () => {
   const f = fixture();
   await f.signIn();
-  const existing = await prepare(f, 'prepare_add_inventory', { values:{ ...example, inventory:' 70-00123 ' } });
+  const existing = await prepare(f, 'prepare_add_inventory', { values:{ ...example, inventory:' 70-ZTESTBASE ' } });
   assert.equal(existing.content[0].text, 'duplicate_inventory');
   const first = pathOf(await prepare(f, 'prepare_add_inventory', { values:example }));
   const second = pathOf(await prepare(f, 'prepare_add_inventory', { values:{ ...example, inventory:'70-ztest' } }));
@@ -161,6 +162,17 @@ test('stale and expired drafts are rejected without changes to data or history',
   f.sqlite.prepare('UPDATE inventory_write_drafts SET expires=0').run();
   assert.equal((await f.browser(pathOf(draft), 'POST')).status, 409);
   assert.equal(f.registry()[0].fund_year, '69');
+  assert.equal(f.history().length, 0);
+});
+
+test('a missing sandbox marker and a genuine-looking inventory number are both rejected', async () => {
+  const f = fixture();
+  const realNumber = await prepare(f, 'prepare_add_inventory', { values:{ ...example, inventory:'70-01100' } });
+  assert.equal(realNumber.content[0].text, 'sandbox_number_must_start_with_year_and_ZTEST');
+  f.sqlite.exec('DROP TABLE inventory_write_sandbox_marker');
+  const wrongBinding = await prepare(f, 'prepare_add_inventory', { values:example });
+  assert.equal(wrongBinding.content[0].text, 'sandbox_binding_unverified');
+  assert.equal(f.registry().length, 1);
   assert.equal(f.history().length, 0);
 });
 
