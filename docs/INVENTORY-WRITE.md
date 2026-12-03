@@ -14,4 +14,6 @@
 
 รันชุดทดสอบข้อมูลจำลองด้วย `node --test tests/inventory-write.test.mjs` จาก checkout ชุดทดสอบใช้ SQLite ในหน่วยความจำและตารางทะเบียนตามสคีมาที่ตรวจจาก D1 รวมถึงการยืนยันครั้งเดียว เลขซ้ำ คำขอหมดอายุ รายการที่ถูกแก้ระหว่างรอ และ rollback เมื่อเขียนประวัติไม่สำเร็จ
 
-ฟังก์ชันใหม่ปิดตามค่าเริ่มต้นและต้องมี `INVENTORY_WRITE_ENABLED=true` จึงเปิดได้ ต้องทดสอบกับ D1/Workers runtime แยกจาก Production ก่อนรัน migration และเปิดสิทธิ์ใช้งานจริง โดยยืนยันว่า static assets, secret bindings, D1 binding และค่า OAuth ของ Production ถูกเก็บครบ ห้าม rebuild assets จาก frontend ในแบรนช์นี้เพื่อ deploy ทับของเดิม
+การเปิดทดสอบใช้ D1 binding `INVENTORY_WRITE_SANDBOX` แยกจาก `DB` ของทะเบียนจริง ต้องมีตาราง `inventory_write_sandbox_marker` พร้อมแถว `id=1` ในฐานทดสอบ และใช้เลขจำลองรูปแบบ `70-ZTEST01` เครื่องมืออ่านเดิมใช้ `DB` ตามเดิม ส่วนการยืนยันและประวัติของเครื่องมือเขียนอยู่ใน Sandbox เท่านั้น
+
+รัน `node scripts/build-write-worker.mjs` เพื่อสร้าง bundle สำหรับ Worker ที่มี static assets และ bindings เดิมอยู่แล้ว ห้าม rebuild assets จาก frontend ในแบรนช์นี้เพื่อ deploy ทับของเดิม
