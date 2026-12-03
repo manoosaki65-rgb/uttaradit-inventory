@@ -152,9 +152,9 @@ async function handle(request: Request, env: Env) {
         (seq,item,unit,inventory_no,keyed,received_day,received_month,received_year,category,fund,fund_year,amount,note,officer,source)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(inventory_no) DO UPDATE SET seq=excluded.seq,item=excluded.item,
         unit=excluded.unit,keyed=excluded.keyed,received_day=excluded.received_day,received_month=excluded.received_month,
-        received_year=excluded.received_year,category=excluded.category,fund=excluded.fund,fund_year=excluded.fund_year,
+        received_year=excluded.received_year,category=excluded.category,fund=excluded.fund,fund_year=CASE WHEN TRIM(COALESCE(inventory_test_register.fund_year,'')) <> '' THEN inventory_test_register.fund_year ELSE excluded.fund_year END,
         amount=excluded.amount,note=excluded.note,officer=excluded.officer,source=excluded.source,updated_at=CURRENT_TIMESTAMP`).bind(
-          row.seq,row.item,row.unit,row.inventory,row.keyed,row.day,row.month,row.year,row.category,row.fund,row.fundYear??'',
+          row.seq,row.item,row.unit,row.inventory,row.keyed,row.day,row.month,row.year,row.category,row.fund,"70",
           Number(row.amount),row.note??'',row.officer??'',String(input.source??'')));
       await env.DB.batch([env.DB.prepare('INSERT INTO inventory_test_imports(source_name,row_count,backup_json) VALUES(?,?,?)')
         .bind(String(input.source??''),rows.length,JSON.stringify(affected)),...instructions]);

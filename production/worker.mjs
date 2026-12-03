@@ -775,7 +775,7 @@ async function handle(request, env) {
         (seq,item,unit,inventory_no,keyed,received_day,received_month,received_year,category,fund,fund_year,amount,note,officer,source)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(inventory_no) DO UPDATE SET seq=excluded.seq,item=excluded.item,
         unit=excluded.unit,keyed=excluded.keyed,received_day=excluded.received_day,received_month=excluded.received_month,
-        received_year=excluded.received_year,category=excluded.category,fund=excluded.fund,fund_year=excluded.fund_year,
+        received_year=excluded.received_year,category=excluded.category,fund=excluded.fund,fund_year=CASE WHEN TRIM(COALESCE(inventory_test_register.fund_year,'')) <> '' THEN inventory_test_register.fund_year ELSE excluded.fund_year END,
         amount=excluded.amount,note=excluded.note,officer=excluded.officer,source=excluded.source,updated_at=CURRENT_TIMESTAMP`).bind(
       row.seq,
       row.item,
@@ -787,7 +787,7 @@ async function handle(request, env) {
       row.year,
       row.category,
       row.fund,
-      row.fundYear ?? "",
+      "70",
       Number(row.amount),
       row.note ?? "",
       row.officer ?? "",

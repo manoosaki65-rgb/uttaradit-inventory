@@ -26,6 +26,7 @@ function fixture() {
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     CREATE UNIQUE INDEX ux_inventory_test_no ON inventory_test_register(inventory_no);
+    CREATE TABLE inventory_test_imports (source_name TEXT, row_count INTEGER, backup_json TEXT);
     CREATE TABLE inventory_mcp_oauth (id TEXT PRIMARY KEY, kind TEXT, payload TEXT, expires INTEGER, revoked INTEGER DEFAULT 0);
     INSERT INTO inventory_test_register (seq, inventory_no, item, unit, received_day, received_month, received_year, fund_year)
       VALUES (1, '70-ZTESTBASE', 'ทะเบียนเดิมจำลอง', 'หน่วยงานจำลอง', 3, 12, 69, '69');
@@ -83,7 +84,11 @@ function fixture() {
   });
   const history = () => sqlite.prepare('SELECT * FROM inventory_write_history ORDER BY rowid').all();
   const registry = () => sqlite.prepare('SELECT * FROM inventory_test_register ORDER BY id').all();
-  return { call, mcp, env, signIn, browser, history, registry, sqlite };
+  const importRows = rows => call('/api/current/import', {
+    method: 'POST', headers: { Cookie:cookie, Origin:origin, 'Content-Type':'application/json' },
+    body: JSON.stringify({ rows, source:'simulation only' }),
+  });
+  return { call, mcp, env, signIn, browser, history, registry, sqlite, importRows };
 }
 
 const prepare = async (f, name, args) => (await f.mcp('tools/call', { name, arguments:args })).result;
@@ -184,4 +189,25 @@ test('an audit failure rolls back the register mutation', async () => {
   assert.equal((await f.browser(pathOf(draft), 'POST')).status, 500);
   assert.equal(f.registry().length, 1);
   assert.equal(f.history().length, 0);
+});
+
+
+test('daily receive import writes fund year 70 for new rows and preserves saved years on reimport', async () => {
+  const f = fixture();
+  await f.signIn();
+  const row = { ...example, seq:2, keyed:'', category:'', fund:'', amount:0 };
+  f.sqlite.prepare('UPDATE inventory_test_register SET fund_year=? WHERE inventory_no=?').run('69','70-ZTESTBASE');
+  let response = await f.importRows([
+    { ...row, inventory:'70-ZTEST01', fundYear:undefined },
+    { ...row, inventory:'70-ZTEST02', fundYear:'68' },
+    { ...row, inventory:'70-ZTESTBASE', fundYear:'68' },
+  ]);
+  assert.equal(response.status, 200);
+  assert.deepEqual(f.registry().map(r => [r.inventory_no,r.fund_year,r.received_year]), [
+    ['70-ZTESTBASE','69',69], ['70-ZTEST01','70',69], ['70-ZTEST02','70',69],
+  ]);
+  f.sqlite.prepare('UPDATE inventory_test_register SET fund_year=? WHERE inventory_no=?').run(' ', '70-ZTEST01');
+  response = await f.importRows([{ ...row, inventory:'70-ZTEST01', fundYear:'' }]);
+  assert.equal(response.status, 200);
+  assert.deepEqual(f.registry().map(r => r.fund_year), ['69','70','70']);
 });
