@@ -17,3 +17,5 @@
 การเปิดทดสอบใช้ D1 binding `INVENTORY_WRITE_SANDBOX` แยกจาก `DB` ของทะเบียนจริง ต้องมีตาราง `inventory_write_sandbox_marker` พร้อมแถว `id=1` ในฐานทดสอบ และใช้เลขจำลองรูปแบบ `70-ZTEST01` เครื่องมืออ่านเดิมใช้ `DB` ตามเดิม ส่วนการยืนยันและประวัติของเครื่องมือเขียนอยู่ใน Sandbox เท่านั้น
 
 รัน `node scripts/build-write-worker.mjs` เพื่อสร้าง bundle สำหรับ Worker ที่มี static assets และ bindings เดิมอยู่แล้ว ห้าม rebuild assets จาก frontend ในแบรนช์นี้เพื่อ deploy ทับของเดิม
+
+สำหรับทะเบียนจริง ให้บันทึกจุดกู้คืน D1 และใช้ migration `0001` กับ `0002` เฉพาะฐาน Production ที่ยืนยันแล้ว Worker จะเลือกทะเบียนจริงเมื่อกำหนด `INVENTORY_WRITE_PRODUCTION=enabled` และตรวจพบ production marker เท่านั้น เครื่องมือ MCP ทำได้เพียงสร้างร่าง ผู้ใช้ที่มี session เจ้าของต้องกดยืนยันในหน้าเว็บที่ระบุว่าเป็นทะเบียนจริง จึงจะบันทึกรายการและประวัติพร้อมกัน
